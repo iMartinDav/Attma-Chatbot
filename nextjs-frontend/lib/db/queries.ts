@@ -738,6 +738,17 @@ export async function saveToolLessons({
         },
       });
   }
+  // A bounded memory: keep the 50 most recent lessons per user.
+  await db.execute(sql`
+    delete from ${toolLesson}
+    where ${toolLesson.userId} = ${userId}
+      and ${toolLesson.id} not in (
+        select ${toolLesson.id} from ${toolLesson}
+        where ${toolLesson.userId} = ${userId}
+        order by ${toolLesson.updatedAt} desc
+        limit 50
+      )
+  `);
 }
 
 /** The most useful lessons for these tools: fixed ones first, then by frequency. */

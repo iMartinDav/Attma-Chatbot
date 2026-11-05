@@ -251,7 +251,9 @@ export function createAttmaAgent({
       instructions(enabled, 'createDocument' in extraTools, Boolean(analysis)) +
       // Only lessons for tools this chat has, and few of them, so they stay relevant.
       lessonsInstructions(
-        lessons.filter((lesson) => lesson.toolName in tools).slice(0, 3),
+        lessons
+          .filter((lesson) => Object.hasOwn(tools, lesson.toolName))
+          .slice(0, 3),
       ),
     tools,
     stopWhen: analysis
