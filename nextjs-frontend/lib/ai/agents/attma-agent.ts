@@ -11,6 +11,7 @@ import 'server-only';
 import type { AnalysisSession } from '@/lib/analysis/session';
 import { claimsCheck } from '@/lib/analysis/claims-check';
 import { screenBiosecurity } from '@/lib/biosecurity/screen';
+import { lessonsInstructions } from '@/lib/analysis/lessons';
 import { currentVault, PRIVACY_INSTRUCTIONS } from '@/lib/privacy/guard';
 import { withCapture } from '@/lib/analysis/capture';
 import { analysisStopCondition, analysisTools } from '@/lib/analysis/tools';
@@ -199,6 +200,7 @@ export function createAttmaAgent({
   model = 'agent-model',
   extraTools = {},
   analysis,
+  lessons = [],
 }: {
   /** Hashed into the Meta safety identifier for this run; never sent raw. */
   userId?: string;
@@ -209,6 +211,13 @@ export function createAttmaAgent({
   extraTools?: ToolSet;
   /** The trust session for this chat, when the analysis gate is in use. */
   analysis?: AnalysisSession;
+  /** Stored lessons from this user's earlier tool failures (lib/analysis/lessons.ts). */
+  lessons?: Array<{
+    toolName: string;
+    error: string;
+    fixedInput: string | null;
+    hits: number;
+  }>;
 }) {
   const available = new Set(availableConnectors());
   const enabled = connectors.filter((id) => available.has(id));
@@ -238,11 +247,12 @@ export function createAttmaAgent({
           },
         }
       : {}),
-    instructions: instructions(
-      enabled,
-      'createDocument' in extraTools,
-      Boolean(analysis),
-    ),
+    instructions:
+      instructions(enabled, 'createDocument' in extraTools, Boolean(analysis)) +
+      // Only lessons for tools this chat has, and few of them, so they stay relevant.
+      lessonsInstructions(
+        lessons.filter((lesson) => lesson.toolName in tools).slice(0, 3),
+      ),
     tools,
     stopWhen: analysis
       ? [isStepCount(24), analysisStopCondition, budgetStopCondition]

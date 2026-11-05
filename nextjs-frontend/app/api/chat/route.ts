@@ -32,9 +32,12 @@ import {
   getChatById,
   getMessageCountByUserId,
   getMessagesByChatId,
+  getToolLessons,
   saveChat,
   saveMessages,
+  saveToolLessons,
 } from '@/lib/db/queries';
+import { extractLessons } from '@/lib/analysis/lessons';
 import { ChatSDKError } from '@/lib/errors';
 import type { ChatMessage } from '@/lib/types';
 import { convertToUIMessages } from '@/lib/utils';
@@ -379,6 +382,9 @@ async function handleChat(request: Request, vault: PrivacyVault) {
       const model = AGENT_MODELS.has(selectedChatModel)
         ? selectedChatModel
         : 'agent-model';
+      const lessons = await getToolLessons({ userId, limit: 10 }).catch(
+        () => [],
+      );
       const agent = createAttmaAgent({
         userId,
         chatId,
@@ -386,6 +392,7 @@ async function handleChat(request: Request, vault: PrivacyVault) {
         model,
         extraTools: documentTools,
         analysis: analysisSession,
+        lessons,
       });
       const startedAt = Date.now();
       // The screen ran before the agent, so its verdict is the first part of this message.
@@ -423,6 +430,11 @@ async function handleChat(request: Request, vault: PrivacyVault) {
         result.steps,
         result.totalUsage,
       ]);
+      // Failures and their fixes become lessons for this user's later runs.
+      void saveToolLessons({
+        userId,
+        lessons: extractLessons(steps as never),
+      }).catch((error) => console.error('Saving tool lessons failed', error));
       // Saved with the assistant message so the next turn rebuilds the session and the UI can render the gate.
       if (analysisSession.checklist) {
         writer.write({ type: 'data-analysis', data: analysisData() });

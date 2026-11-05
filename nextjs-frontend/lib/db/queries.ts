@@ -15,6 +15,8 @@ import {
   type Project,
   type Suggestion,
   suggestion,
+  toolLesson,
+  type ToolLessonRow,
   user,
   type User,
   vote,
@@ -705,4 +707,66 @@ export async function getChatsByProjectId({
     console.error('Failed to get chats by project ID', error);
     throw error;
   }
+}
+
+/** Store this run's tool lessons; a repeat of a known failure counts another hit. */
+export async function saveToolLessons({
+  userId,
+  lessons,
+}: {
+  userId: string;
+  lessons: Array<{
+    toolName: string;
+    signature: string;
+    error: string;
+    failedInput: string | null;
+    fixedInput: string | null;
+  }>;
+}) {
+  for (const lesson of lessons) {
+    await db
+      .insert(toolLesson)
+      .values({ userId, ...lesson })
+      .onConflictDoUpdate({
+        target: [toolLesson.userId, toolLesson.signature],
+        set: {
+          hits: sql`${toolLesson.hits} + 1`,
+          error: lesson.error,
+          updatedAt: new Date(),
+          // A fix found once is kept, even if a later run did not find one.
+          fixedInput: sql`coalesce(${lesson.fixedInput}, ${toolLesson.fixedInput})`,
+        },
+      });
+  }
+}
+
+/** The most useful lessons for these tools: fixed ones first, then by frequency. */
+export async function getToolLessons({
+  userId,
+  toolNames,
+  limit = 3,
+}: {
+  userId: string;
+  /** Omit for every tool; the agent filters to the tools it has. */
+  toolNames?: string[];
+  limit?: number;
+}): Promise<ToolLessonRow[]> {
+  if (toolNames?.length === 0) return [];
+  return db
+    .select()
+    .from(toolLesson)
+    .where(
+      toolNames
+        ? and(
+            eq(toolLesson.userId, userId),
+            inArray(toolLesson.toolName, toolNames),
+          )
+        : eq(toolLesson.userId, userId),
+    )
+    .orderBy(
+      sql`${toolLesson.fixedInput} is null`,
+      desc(toolLesson.hits),
+      desc(toolLesson.updatedAt),
+    )
+    .limit(limit);
 }

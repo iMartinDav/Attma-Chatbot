@@ -2,11 +2,13 @@ import type { InferSelectModel } from 'drizzle-orm';
 import {
   boolean,
   foreignKey,
+  integer,
   json,
   pgTable,
   primaryKey,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
   varchar,
 } from 'drizzle-orm/pg-core';
@@ -147,3 +149,30 @@ export const passwordReset = pgTable('PasswordReset', {
 });
 
 export type PasswordReset = InferSelectModel<typeof passwordReset>;
+
+/**
+ * Lessons from tool failures (lib/analysis/lessons.ts): a failure kind per
+ * user and tool, with the input that fixed it. Text is generically redacted
+ * before it is stored; nothing here names a patient.
+ */
+export const toolLesson = pgTable(
+  'ToolLesson',
+  {
+    id: uuid('id').primaryKey().notNull().defaultRandom(),
+    userId: uuid('userId')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    toolName: varchar('toolName', { length: 64 }).notNull(),
+    signature: varchar('signature', { length: 32 }).notNull(),
+    error: text('error').notNull(),
+    failedInput: text('failedInput'),
+    fixedInput: text('fixedInput'),
+    hits: integer('hits').notNull().default(1),
+    updatedAt: timestamp('updatedAt').notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('ToolLesson_user_signature').on(table.userId, table.signature),
+  ],
+);
+
+export type ToolLessonRow = InferSelectModel<typeof toolLesson>;
