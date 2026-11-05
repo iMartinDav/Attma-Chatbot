@@ -5,7 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { Textarea } from '@/components/ui/textarea';
-import { formatValue } from '@/lib/analysis/verify';
+import { buildReceipts } from '@/lib/analysis/receipts';
 import type {
   AnalysisSnapshot,
   AnalysisStatus,
@@ -65,6 +65,10 @@ export function AnalysisCard({
   const [notes, setNotes] = useState('');
   const [decided, setDecided] = useState(false);
   const factsById = new Map(data.facts.map((fact) => [fact.id, fact]));
+  // Re-verified here, in the reviewer's browser, from the saved tool outputs.
+  const receipts = buildReceipts(data.report, data.facts, data.snapshot);
+  const receiptByFact = new Map(receipts.map((r) => [r.factId, r]));
+  const unverified = receipts.filter((r) => !r.verified).length;
   const findingsByItem = new Map(
     (data.report?.findings ?? []).map((finding) => [finding.itemId, finding]),
   );
@@ -107,6 +111,22 @@ export function AnalysisCard({
       {data.report ? (
         <div className="flex flex-col gap-2">
           <p className="text-sm">{data.report.answer}</p>
+          {receipts.length > 0 ? (
+            <p
+              className={cn(
+                'text-xs',
+                unverified === 0
+                  ? 'text-muted-foreground'
+                  : 'text-amber-800 dark:text-amber-200',
+              )}
+            >
+              {receipts.length} receipt{receipts.length > 1 ? 's' : ''} (R1 to R
+              {receipts.length}),{' '}
+              {unverified === 0
+                ? 'each re-checked in your browser against the saved tool output.'
+                : `${unverified} do not match the saved tool output.`}
+            </p>
+          ) : null}
           {data.report.gaps.length > 0 ? (
             <div className="flex flex-col gap-1">
               <p className="text-xs font-medium text-muted-foreground">Gaps</p>
@@ -163,14 +183,33 @@ export function AnalysisCard({
                   ) : null}
                   {cited.length > 0 ? (
                     <ul className="flex flex-col gap-0.5">
-                      {cited.map((fact) => (
-                        <li
-                          key={fact.id}
-                          className="font-mono text-xs break-all"
-                        >
-                          {fact.path} = {formatValue(fact.value)} ({fact.ref})
-                        </li>
-                      ))}
+                      {cited.map((fact) => {
+                        const receipt = receiptByFact.get(fact.id);
+                        return (
+                          <li
+                            key={fact.id}
+                            className="font-mono text-xs break-all"
+                          >
+                            <span
+                              className={cn(
+                                'mr-1.5 rounded px-1 font-semibold',
+                                receipt?.verified
+                                  ? 'bg-primary/10 text-primary-ink'
+                                  : 'bg-amber-500/15 text-amber-800 dark:text-amber-200',
+                              )}
+                              title={
+                                receipt?.verified
+                                  ? 'Matches the saved tool output'
+                                  : 'Does not match the saved tool output'
+                              }
+                            >
+                              {receipt?.id ?? fact.id}
+                            </span>
+                            {receipt?.tool ?? fact.ref} · {fact.path} ={' '}
+                            {receipt?.value}
+                          </li>
+                        );
+                      })}
                     </ul>
                   ) : null}
                 </li>

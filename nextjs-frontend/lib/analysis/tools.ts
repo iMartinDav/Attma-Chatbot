@@ -105,7 +105,7 @@ export function analysisTools(
     }),
     submitReport: tool({
       description:
-        'Submit the finished analysis report. Every checklist item needs one finding: proven findings cite 1 to 4 recorded facts, and every number in the answer, findings and gaps must match a cited fact. Never call this in parallel with other tools. A refusal says what to fix; after 3 refusals the analysis escalates to a person.',
+        'Submit the finished analysis report. Every checklist item needs one finding: proven findings cite 1 to 4 recorded facts, and every number in the answer, findings and gaps must match a cited fact. Never call this in parallel with other tools. A refusal says what to fix and may carry counterexamples: for each unsupported number, the nearest recorded facts and the exact repair (cite a fact, copy its value, or remove the number). Apply those repairs; after 3 refusals the analysis escalates to a person.',
       inputSchema: z.object({
         answer: z.string().min(1),
         findings: z.array(reportFindingSchema),
@@ -123,6 +123,9 @@ export function analysisTools(
             return {
               ok: false as const,
               problems: result.problems,
+              ...('counterexamples' in result && result.counterexamples?.length
+                ? { counterexamples: result.counterexamples }
+                : {}),
               status: session.status,
               refusalsLeft: refusalsLeft(),
             };

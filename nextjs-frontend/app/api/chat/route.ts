@@ -458,7 +458,7 @@ async function handleChat(request: Request, vault: PrivacyVault) {
         },
       });
       // Saved with the message, so a reloaded chat still shows the real values.
-      if (vault.size > 0 || vault.unscannedFiles > 0) {
+      if (vault.egressCalls > 0 || vault.unscannedFiles > 0) {
         writer.write({ type: 'data-privacy', data: vault.summary() });
       }
     },

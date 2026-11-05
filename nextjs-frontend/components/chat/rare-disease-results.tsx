@@ -306,6 +306,40 @@ function VariantRow({ variant }: { variant: VariantCandidate }) {
   );
 }
 
+/** How easily the top candidate loses first place, from re-scoring the evidence. */
+function FragilityNote({
+  fragility,
+}: {
+  fragility: NonNullable<VariantPrioritization['fragility']>;
+}) {
+  const tone =
+    fragility.verdict === 'robust'
+      ? 'border-emerald-500/30 bg-emerald-500/5'
+      : 'border-amber-500/40 bg-amber-500/10';
+  const label = {
+    robust:
+      'Robust: no single change in the evidence moves it from first place.',
+    fragile:
+      'Fragile: one change in the evidence would put the runner-up first.',
+    tied: 'Tied: the top two are within 0.02.',
+  }[fragility.verdict];
+  return (
+    <div className={cn('rounded-md border px-3 py-2 text-xs', tone)}>
+      <p className="font-medium text-foreground">
+        {fragility.top} over {fragility.runnerUp}, margin{' '}
+        {fragility.margin.toFixed(3)}. {label}
+      </p>
+      {fragility.flips.length > 0 && (
+        <ul className="mt-1 list-disc pl-4 text-muted-foreground">
+          {fragility.flips.map((flip) => (
+            <li key={flip}>{flip}, the runner-up would rank first.</li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function VariantCard({
   result,
 }: {
@@ -337,6 +371,7 @@ function VariantCard({
           </tbody>
         </table>
       </div>
+      {result.fragility && <FragilityNote fragility={result.fragility} />}
       {result.notAnnotated.length > 0 && (
         <p className={cn('text-xs text-muted-foreground')}>
           Could not annotate: {result.notAnnotated.join(', ')}. Use HGVS with a

@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { createHash } from 'node:crypto';
 
 import type {
   LanguageModelV4Message,
@@ -159,6 +160,9 @@ export const privacyMiddleware: LanguageModelV4Middleware = {
         ...new Set(leaked.map((entry) => entry.type)),
       ]);
     }
+    vault.recordEgress(
+      createHash('sha256').update(outboundText(prompt)).digest('hex'),
+    );
     return { ...params, prompt };
   },
 };

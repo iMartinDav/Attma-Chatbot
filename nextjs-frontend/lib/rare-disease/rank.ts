@@ -164,8 +164,27 @@ export interface VariantCandidate {
   reasons: string[];
 }
 
+/**
+ * How easily the top candidate loses first place. Each challenger is one
+ * plausible change to the evidence; it flips the ranking when the runner-up
+ * would then score at least as high. Computed by re-scoring with the same
+ * function, so it is exact for this ranking, not a model's opinion.
+ */
+export interface RankingFragility {
+  top: string;
+  runnerUp: string;
+  margin: number;
+  verdict: 'robust' | 'fragile' | 'tied';
+  /** Single changes that would put the runner-up first. */
+  flips: string[];
+  /** Single changes that were tested and would not. */
+  holds: string[];
+}
+
 export interface VariantPrioritization {
   variants: VariantCandidate[];
+  /** Null with fewer than two ranked candidates. */
+  fragility: RankingFragility | null;
   notAnnotated: string[];
   elapsedMs: number;
 }
@@ -350,10 +369,116 @@ export async function prioritizeVariants(
   }
 
   candidates.sort((a, b) => b.combinedScore - a.combinedScore);
+  const ranked = candidates.map((c, i) => ({ rank: i + 1, ...c }));
   return {
-    variants: candidates.map((c, i) => ({ rank: i + 1, ...c })),
+    variants: ranked,
+    fragility: rankingFragility(ranked, Boolean(genes)),
     notAnnotated: unique.filter((v) => !annotated.has(v)),
     elapsedMs: Date.now() - started,
+  };
+}
+
+/** Re-score a candidate from its recorded evidence, with optional changes. */
+function rescore(
+  c: VariantCandidate,
+  change: {
+    clinvar?: string[];
+    af?: number | null;
+    phenotypeScore?: number | null;
+  },
+  withPhenotypes: boolean,
+): number {
+  const transcript: VepTranscript = {
+    cadd_phred: c.cadd ?? undefined,
+    alphamissense: c.alphaMissense
+      ? {
+          am_pathogenicity: c.alphaMissense.score,
+          am_class: c.alphaMissense.class,
+        }
+      : undefined,
+  };
+  const { score } = scoreVariant(
+    c.consequence,
+    transcript,
+    change.af !== undefined ? change.af : c.gnomadAf,
+    change.clinvar ?? c.clinvar,
+  );
+  if (!withPhenotypes) return score;
+  const phenotype =
+    change.phenotypeScore !== undefined
+      ? change.phenotypeScore
+      : c.phenotypeScore;
+  return Math.sqrt(score * Math.max(phenotype ?? 0, 0.05));
+}
+
+/** One frequency band up: what if gnomAD had seen the variant more often? */
+function nextFrequencyBand(af: number | null): number {
+  if (af == null || af < 1e-4) return 5e-4;
+  if (af < 1e-3) return 5e-3;
+  if (af < 0.01) return 0.02;
+  return 0.1;
+}
+
+export function rankingFragility(
+  ranked: VariantCandidate[],
+  withPhenotypes: boolean,
+): RankingFragility | null {
+  const [top, second] = ranked;
+  if (!top || !second) return null;
+  const name = (c: VariantCandidate) =>
+    `${c.gene ?? 'unknown gene'} ${c.hgvsp ?? c.hgvsc ?? c.input}`;
+  const topBase = rescore(top, {}, withPhenotypes);
+  const secondBase = rescore(second, {}, withPhenotypes);
+  const challengers: Array<[string, number, number]> = [];
+
+  if (top.clinvar.length > 0) {
+    challengers.push([
+      `the ClinVar assertion for ${name(top)} were withdrawn`,
+      rescore(top, { clinvar: [] }, withPhenotypes),
+      secondBase,
+    ]);
+  }
+  challengers.push([
+    `${name(top)} were seen in gnomAD one frequency band higher`,
+    rescore(top, { af: nextFrequencyBand(top.gnomadAf) }, withPhenotypes),
+    secondBase,
+  ]);
+  if (withPhenotypes && (top.phenotypeScore ?? 0) > 0) {
+    challengers.push([
+      `${top.gene ?? 'the top gene'} lost its link to the phenotype`,
+      rescore(top, { phenotypeScore: 0 }, withPhenotypes),
+      secondBase,
+    ]);
+  }
+  challengers.push([
+    `${name(second)} gained a pathogenic ClinVar assertion`,
+    topBase,
+    rescore(second, { clinvar: ['pathogenic'] }, withPhenotypes),
+  ]);
+  if (
+    withPhenotypes &&
+    (second.phenotypeScore ?? 0) < (top.phenotypeScore ?? 0)
+  ) {
+    challengers.push([
+      `${second.gene ?? 'the runner-up gene'} matched the phenotype as well as ${top.gene ?? 'the top gene'}`,
+      topBase,
+      rescore(second, { phenotypeScore: top.phenotypeScore }, withPhenotypes),
+    ]);
+  }
+
+  const flips: string[] = [];
+  const holds: string[] = [];
+  for (const [label, topScore, secondScore] of challengers) {
+    (secondScore >= topScore ? flips : holds).push(`If ${label}`);
+  }
+  const margin = round(topBase - secondBase);
+  return {
+    top: name(top),
+    runnerUp: name(second),
+    margin,
+    verdict: margin < 0.02 ? 'tied' : flips.length > 0 ? 'fragile' : 'robust',
+    flips,
+    holds,
   };
 }
 

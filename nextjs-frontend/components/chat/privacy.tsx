@@ -73,6 +73,16 @@ export function PrivacyBadge({ summary }: { summary: PrivacySummary }) {
       ) : (
         <span>Privacy guard: no identifiers found in text</span>
       )}
+      {summary.egress && summary.egress.calls > 0 && (
+        <span
+          className="font-mono"
+          title={`Privacy receipt: SHA-256 over the ${summary.egress.calls} masked prompts this run sent to models. It proves what was sent without containing it.`}
+        >
+          · {summary.egress.calls} model call
+          {summary.egress.calls > 1 ? 's' : ''} · receipt{' '}
+          {summary.egress.sha256?.slice(0, 10)}
+        </span>
+      )}
       {summary.unscannedFiles > 0 && (
         <span className="text-amber-700 dark:text-amber-300">
           · {summary.unscannedFiles} attachment

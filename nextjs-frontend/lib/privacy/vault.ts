@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import { detectPhi, type PhiSpan, type PhiType } from './detect';
 import {
   formatToken,
@@ -7,6 +9,10 @@ import {
 } from './tokens';
 
 export const DETECTION_METHOD = 'rules-v1';
+
+function sha256Hex(text: string): string {
+  return createHash('sha256').update(text).digest('hex');
+}
 
 /** Shorter values (initials, two-digit numbers) are too common to search for safely. */
 const MIN_SEARCHABLE_LENGTH = 3;
@@ -45,6 +51,16 @@ export class PrivacyVault {
   private readonly nameParts = new Map<string, string>();
   private readonly counters = new Map<string, number>();
   private readonly unscanned = new Set<string>();
+  private readonly egress: string[] = [];
+
+  get egressCalls(): number {
+    return this.egress.length;
+  }
+
+  /** The SHA-256 of one masked prompt as it left for a model. */
+  recordEgress(sha256: string): void {
+    this.egress.push(sha256);
+  }
 
   /** A file sent to a model as bytes; counted once, however many steps replay it. */
   noteUnscannedFile(key: string): void {
@@ -194,6 +210,13 @@ export class PrivacyVault {
       entries,
       counts,
       unscannedFiles: this.unscannedFiles,
+      egress: {
+        calls: this.egress.length,
+        // One digest over every call, in order: anyone holding the masked
+        // prompts can recompute it; nobody can recover them from it.
+        sha256:
+          this.egress.length > 0 ? sha256Hex(this.egress.join('\n')) : null,
+      },
     };
   }
 }

@@ -186,3 +186,32 @@ describe('privacyMiddleware', () => {
     );
   });
 });
+
+describe('privacy receipt', () => {
+  it('records one digest per masked call and a stable run digest', async () => {
+    const run = async () => {
+      const vault = new PrivacyVault();
+      await runWithPrivacy(vault, () =>
+        privacyMiddleware.transformParams?.({
+          type: 'generate',
+          params: {
+            prompt: [
+              {
+                role: 'user',
+                content: [{ type: 'text', text: 'Patient: Maria Lopez' }],
+              },
+            ],
+          } as never,
+          model: {} as never,
+        }),
+      );
+      return vault.summary().egress;
+    };
+    const first = await run();
+    const second = await run();
+    expect(first?.calls).toBe(1);
+    expect(first?.sha256).toMatch(/^[0-9a-f]{64}$/);
+    // Same masked prompt, same receipt: anyone holding it can recompute.
+    expect(second?.sha256).toBe(first?.sha256);
+  });
+});

@@ -8,12 +8,14 @@ import {
   type FactValue,
   type InputRequest,
   type Report,
+  reportSchema,
 } from './types';
 import {
   BIOSECURITY_CATEGORY_LABELS,
   type BiosecurityCategory,
 } from '@/lib/biosecurity/policy';
 import { toolMeaningFor } from './claims-prompt';
+import { type Counterexample, reportCounterexamples } from './counterexamples';
 import {
   checkAnnotationCoverage,
   checkVariantInput,
@@ -71,7 +73,8 @@ export type SetChecklistResult =
 export type RecordFactResult =
   { ok: true; fact: Fact } | { ok: false; problems: string[] };
 export type SubmitReportResult =
-  { ok: true; report: Report } | { ok: false; problems: string[] };
+  | { ok: true; report: Report }
+  | { ok: false; problems: string[]; counterexamples?: Counterexample[] };
 export type RequestInputResult =
   { ok: true; request: InputRequest } | { ok: false; problems: string[] };
 
@@ -287,7 +290,12 @@ export class AnalysisSession implements SessionView {
       this.refusalCount += 1;
       // Three refusals mean the agent is stuck, so a person should look instead of looping forever.
       if (this.refusalCount >= 3) this.currentStatus = 'escalated';
-      return { ok: false, problems };
+      // The contradicting evidence travels with the refusal, so the repair is targeted.
+      const parsed = reportSchema.safeParse(report);
+      const counterexamples = parsed.success
+        ? reportCounterexamples(parsed.data, this.factList)
+        : [];
+      return { ok: false, problems, counterexamples };
     }
     if (claimsCheck) {
       const questions = new Map(

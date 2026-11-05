@@ -25,6 +25,8 @@ export interface PrivacySummary {
   counts: Record<string, number>;
   /** Attachments sent to a model as files, which this tier cannot scan. */
   unscannedFiles: number;
+  /** Privacy receipt: model calls in this run and a digest of what they sent. */
+  egress?: { calls: number; sha256: string | null };
 }
 
 /** Put the real values back for display. Unknown tokens are left as written. */
