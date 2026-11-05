@@ -8,11 +8,11 @@ Written and committed on November 5, 2026, **before either benchmark was run for
 - **Ground truth:** what was planted, never the output of the system under test.
 - **A case passes** when the cleaned list equals the planted clean list exactly and the reported (input, code) pairs equal the planted ones (code F1 = 1).
 
-| Hypothesis | Threshold |
-| --- | --- |
-| H1. Attma's normalizer passes most cases | pass rate ≥ 95% |
-| H2. Changing nothing is not enough | identity baseline pass rate ≤ 15% |
-| H3. Flagging everything does not score | flag-everything baseline pass rate = 0% |
+| Hypothesis                               | Threshold                               |
+| ---------------------------------------- | --------------------------------------- |
+| H1. Attma's normalizer passes most cases | pass rate ≥ 95%                         |
+| H2. Changing nothing is not enough       | identity baseline pass rate ≤ 15%       |
+| H3. Flagging everything does not score   | flag-everything baseline pass rate = 0% |
 
 ## 2. Phenotype case simulator (`phenotype-sim.ts`)
 
@@ -20,10 +20,10 @@ Written and committed on November 5, 2026, **before either benchmark was run for
 - **Metric:** the rank of the true disease in `rankDiseases`.
 - **Caveat:** the terms come from the disease's own annotation, so this measures **robustness to noise**, not accuracy on real patients. The held-out phenopacket benchmark measures accuracy.
 
-| Hypothesis | Threshold |
-| --- | --- |
-| H4. Noise-free cases rank the true disease near the top | top-10 ≥ 70% at 0 noise terms |
-| H5. Two noise terms do not collapse the ranking | top-10 at 2 noise terms is at most 20 points below 0 noise |
+| Hypothesis                                              | Threshold                                                  |
+| ------------------------------------------------------- | ---------------------------------------------------------- |
+| H4. Noise-free cases rank the true disease near the top | top-10 ≥ 70% at 0 noise terms                              |
+| H5. Two noise terms do not collapse the ranking         | top-10 at 2 noise terms is at most 20 points below 0 noise |
 
 ## Reporting
 

@@ -1,9 +1,13 @@
+import { type Correction, normalizeVariants } from './normalize-variants';
+
 // Input QC runs before any ranking, so a report can never be built on an empty or malformed variant list.
 export interface QcResult {
   status: 'pass' | 'warn' | 'fail';
   total: number;
   genomic: number;
   problems: string[];
+  /** The normalizer's rewrite of the input, when it could fix or flag something. */
+  cleaned?: { variants: string[]; corrections: Correction[] };
   warnings: string[];
 }
 
@@ -79,6 +83,23 @@ export function checkVariantInput(variants: string[]): QcResult {
   }
   const status =
     problems.length > 0 ? 'fail' : warnings.length > 0 ? 'warn' : 'pass';
+  // A list the normalizer can fix comes back cleaned, with every correction named.
+  const { normalized, corrections, passthrough } = normalizeVariants(variants);
+  if (corrections.length > 0) {
+    if (status === 'fail') {
+      problems.push(
+        `A cleaned list is in cleaned.variants (${corrections.length} corrections listed); check it and run checkVariantInput on it.`,
+      );
+    }
+    return {
+      status,
+      total: list.length,
+      genomic,
+      problems,
+      warnings,
+      cleaned: { variants: [...normalized, ...passthrough], corrections },
+    };
+  }
   return { status, total: list.length, genomic, problems, warnings };
 }
 
