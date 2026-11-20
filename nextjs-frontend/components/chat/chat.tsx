@@ -5,7 +5,7 @@ import { useAutoResume } from '@/hooks/use-auto-resume';
 import { useChatVisibility } from '@/hooks/use-chat-visibility';
 import type { Vote } from '@/lib/db/schema';
 import { ChatSDKError } from '@/lib/errors';
-import type { Attachment, ChatMessage } from '@/lib/types';
+import type { ChatMessage } from '@/lib/types';
 import {
   fetcher,
   fetchWithErrorHandlers,
@@ -182,7 +182,6 @@ export function Chat({
     fetcher,
   );
 
-  const [attachments, setAttachments] = useState<Array<Attachment>>([]);
   const isArtifactVisible = useArtifactSelector((state) => state.isVisible);
 
   useAutoResume({
@@ -224,8 +223,6 @@ export function Chat({
                           : 'ready'
                       }
                       stop={stop}
-                      attachments={attachments}
-                      setAttachments={setAttachments}
                       messages={messages as any}
                       setMessages={setMessages as any}
                       sendMessage={sendMessage as any}
@@ -244,9 +241,6 @@ export function Chat({
                 setInput(text);
                 document.querySelector('textarea')?.focus();
               }}
-              onUpload={() =>
-                document.getElementById('chat-attachments-input')?.click()
-              }
             />
 
             <div className="absolute bottom-5 left-1/2 -translate-x-1/2 whitespace-nowrap text-[11px] text-muted-foreground">
@@ -284,9 +278,7 @@ export function Chat({
                       : 'ready'
                   }
                   stop={stop}
-                  attachments={attachments}
                   selectedModelId={initialChatModel}
-                  setAttachments={setAttachments}
                   messages={messages as any}
                   setMessages={setMessages as any}
                   sendMessage={sendMessage as any}
@@ -307,8 +299,6 @@ export function Chat({
         setInput={setInput}
         status={status}
         stop={stop}
-        attachments={attachments}
-        setAttachments={setAttachments}
         sendMessage={sendMessage as any}
         messages={messages as any}
         setMessages={setMessages as any}

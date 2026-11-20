@@ -7,8 +7,7 @@ const textPartSchema = z.object({
   text: z.string().min(1).max(20000),
 });
 
-// Documents and images are read by Muse Spark; data files (VCF, CSV, h5ad,
-// FASTA...) are analyzed in the Python workspace, so any type is accepted.
+// Recognize legacy attachment requests so the API can return a clear error.
 const filePartSchema = z.object({
   type: z.enum(['file']),
   mediaType: z.string().min(1).max(120),

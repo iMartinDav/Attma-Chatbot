@@ -177,15 +177,28 @@ describe('AnalysisCard', () => {
   });
 
   it('shows the checklist, cited facts and answer', () => {
-    render(<AnalysisCard data={cardData({})} onReview={jest.fn()} />);
+    const data = cardData({
+      snapshot: snapshot({
+        results: {
+          r1: {
+            toolName: 'prioritizeVariants',
+            output: { variants: [{ gene: 'SCN1A' }] },
+          },
+        },
+      }),
+    });
+    render(<AnalysisCard data={data} onReview={jest.fn()} />);
     expect(
       screen.getByText('Does the top gene explain the phenotypes?'),
     ).toBeInTheDocument();
     expect(screen.getByText('counterevidence')).toBeInTheDocument();
     expect(screen.getByText('Proven')).toBeInTheDocument();
     expect(
-      screen.getByText('variants[0].gene = SCN1A (r1)'),
+      screen.getByText('prioritizeVariants · variants[0].gene = SCN1A'),
     ).toBeInTheDocument();
+    expect(
+      screen.getByTitle('Matches the saved tool output'),
+    ).toHaveTextContent('R1');
     expect(screen.getByText(/SCN1A fits the phenotype/)).toBeInTheDocument();
     expect(screen.getByText(RESEARCH_LINE)).toBeInTheDocument();
   });

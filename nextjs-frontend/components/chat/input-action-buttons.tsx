@@ -4,7 +4,7 @@ import cx from 'classnames';
 import type { DictationState } from '@/hooks/use-dictation';
 import { Loader2Icon, MicIcon, SquareIcon } from 'lucide-react';
 import { memo, type Dispatch, type SetStateAction } from 'react';
-import { ArrowUpIcon, PaperclipIcon, StopIcon } from '../icons';
+import { ArrowUpIcon, StopIcon } from '../icons';
 import { Button } from '../ui/button';
 
 type Message = {
@@ -13,34 +13,6 @@ type Message = {
   content?: string;
   parts?: any[];
 };
-
-export interface AttachmentsButtonProps {
-  fileInputRef: React.MutableRefObject<HTMLInputElement | null>;
-  isLoading: boolean;
-}
-
-function PureAttachmentsButton({
-  fileInputRef,
-  isLoading,
-}: AttachmentsButtonProps) {
-  return (
-    <Button
-      className="rounded-full size-8 p-0"
-      onClick={(e) => {
-        e.preventDefault();
-        fileInputRef.current?.click();
-      }}
-      disabled={isLoading}
-      variant="ghost"
-      aria-label="Add attachment"
-      title="Add attachment"
-    >
-      <PaperclipIcon size={18} />
-    </Button>
-  );
-}
-
-export const AttachmentsButton = memo(PureAttachmentsButton);
 
 export interface DictationButtonProps {
   state: DictationState;
@@ -119,10 +91,9 @@ export const StopButton = memo(PureStopButton);
 export interface SendButtonProps {
   submitForm: () => void;
   input: string;
-  uploadQueue: string[];
 }
 
-function PureSendButton({ submitForm, input, uploadQueue }: SendButtonProps) {
+function PureSendButton({ submitForm, input }: SendButtonProps) {
   const hasInput = input.length > 0;
   const label = 'Send message';
 
@@ -138,7 +109,7 @@ function PureSendButton({ submitForm, input, uploadQueue }: SendButtonProps) {
         e.preventDefault();
         submitForm();
       }}
-      disabled={!hasInput || uploadQueue.length > 0}
+      disabled={!hasInput}
       aria-label={label}
       title={label}
     >
@@ -148,7 +119,6 @@ function PureSendButton({ submitForm, input, uploadQueue }: SendButtonProps) {
 }
 
 export const SendButton = memo(PureSendButton, (prev, next) => {
-  if (prev.uploadQueue.length !== next.uploadQueue.length) return false;
   if (prev.input !== next.input) return false;
   return true;
 });

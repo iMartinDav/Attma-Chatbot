@@ -65,6 +65,13 @@ export class PrivacyLeakError extends Error {
   }
 }
 
+export class UninspectedMediaError extends Error {
+  constructor() {
+    super('Files and images are unavailable in hosted chat.');
+    this.name = 'UninspectedMediaError';
+  }
+}
+
 function maskJson(
   value: unknown,
   vault: PrivacyVault,
@@ -111,20 +118,22 @@ function maskMessage(
               : maskJson(part.input, vault, true),
         };
       case 'tool-result': {
+        const output = part.output as {
+          type?: string;
+          value?: Array<{ type: string }>;
+        };
+        if (
+          output?.type === 'content' &&
+          output.value?.some((item) => item.type !== 'text')
+        ) {
+          throw new UninspectedMediaError();
+        }
         const detect = !PUBLIC_DATA_TOOLS.has(String(part.toolName));
         return { ...part, output: maskJson(part.output, vault, detect) };
       }
       case 'file':
-        // Images and PDFs reach the model as bytes; this rules tier cannot read them.
-        vault.noteUnscannedFile(
-          String(
-            part.filename ??
-              (typeof part.data === 'string'
-                ? part.data.slice(0, 120)
-                : `${part.mediaType}`),
-          ),
-        );
-        return part;
+      case 'reasoning-file':
+        throw new UninspectedMediaError();
       default:
         return part;
     }
@@ -139,10 +148,7 @@ function outboundText(prompt: LanguageModelV4Prompt): string {
       .filter((message) => message.role !== 'system')
       .map((message) =>
         (message.content as unknown as Array<Record<string, unknown>>).map(
-          (part) =>
-            part.type === 'file'
-              ? null
-              : { ...part, providerOptions: undefined },
+          (part) => ({ ...part, providerOptions: undefined }),
         ),
       ),
   );

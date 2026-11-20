@@ -2,7 +2,12 @@
  * All people, numbers and records below are invented for these tests.
  */
 import { detectPhi } from '../detect';
-import { PrivacyLeakError, privacyMiddleware, runWithPrivacy } from '../guard';
+import {
+  PrivacyLeakError,
+  UninspectedMediaError,
+  privacyMiddleware,
+  runWithPrivacy,
+} from '../guard';
 import { restoreTokens } from '../tokens';
 import { PrivacyVault } from '../vault';
 
@@ -104,6 +109,38 @@ describe('privacyMiddleware', () => {
       params: { prompt } as never,
       model: {} as never,
     });
+
+  it.each([
+    {
+      role: 'user',
+      content: [
+        { type: 'file', mediaType: 'image/png', data: new Uint8Array([1]) },
+      ],
+    },
+    {
+      role: 'tool',
+      content: [
+        {
+          type: 'tool-result',
+          toolName: 'fixture',
+          toolCallId: 'fixture',
+          output: {
+            type: 'content',
+            value: [{ type: 'file', mediaType: 'application/pdf' }],
+          },
+        },
+      ],
+    },
+  ])(
+    'blocks uninspected media from $role before recording provider egress',
+    async (message) => {
+      const vault = new PrivacyVault();
+      await expect(
+        runWithPrivacy(vault, () => call([message])),
+      ).rejects.toThrow(UninspectedMediaError);
+      expect(vault.egressCalls).toBe(0);
+    },
+  );
 
   it('masks user text and tool results, and keeps one vault per request', async () => {
     const vault = new PrivacyVault();

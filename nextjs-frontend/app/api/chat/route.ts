@@ -14,7 +14,11 @@ import { buildTrace } from '@/lib/analysis/trace';
 import { ensureAnalysisPart } from './ensure-analysis-part';
 import { BIOSECURITY_CATEGORY_LABELS } from '@/lib/biosecurity/policy';
 import { screenBiosecurity } from '@/lib/biosecurity/screen';
-import { PrivacyLeakError, runWithPrivacy } from '@/lib/privacy/guard';
+import {
+  PrivacyLeakError,
+  UninspectedMediaError,
+  runWithPrivacy,
+} from '@/lib/privacy/guard';
 import { PrivacyVault } from '@/lib/privacy/vault';
 import { agentPromptHash, createAttmaAgent } from '@/lib/ai/agents/attma-agent';
 import {
@@ -89,24 +93,13 @@ const clip = (value: unknown, max: number) => {
 
 function partAsText(part: UIPart): string | null {
   if (part.type === 'text') return part.text ?? null;
-  if (part.type === 'file') {
-    const file = part as UIPart & {
-      url: string;
-      mediaType: string;
-      filename?: string;
-    };
-    return `Attached file: ${file.filename ?? 'file'} (${file.mediaType}): ${file.url}`;
-  }
   if (part.type.startsWith('tool-') && part.state === 'output-available') {
     return `[Earlier step: ${part.type.slice(5)}]\nInput: ${clip(part.input, MAX_STEP_INPUT_CHARS)}\nResult: ${clip(part.output, MAX_STEP_OUTPUT_CHARS)}`;
   }
   return null;
 }
 
-/**
- * Saved messages as model input. Attachments become a line with their URL, as
- * in the current message, since the agent opens files with its tools.
- */
+/** Saved text and tool results as model input. Omit historical attachment URLs. */
 function historyFrom(saved: ChatMessage[]): ModelMessage[] {
   return saved.flatMap((m): ModelMessage[] => {
     if (m.role !== 'user' && m.role !== 'assistant') return [];
@@ -118,20 +111,14 @@ function historyFrom(saved: ChatMessage[]): ModelMessage[] {
   });
 }
 
-/** The user's text, with attached files listed by URL so tools can open them. */
+/** Support both the current text parts and legacy text messages. */
 function describeMessage(message: PostRequestBody['message']) {
   const parts = message.parts ?? [];
   const text = parts
     .filter((p) => p.type === 'text')
     .map((p) => p.text)
     .join('\n');
-  const files = parts.filter((p) => p.type === 'file');
-  if (files.length === 0) return text || message.content || '';
-  return `${text}\n\nAttached files:\n${files
-    .map(
-      (f) => `- ${f.filename ?? f.name ?? 'file'} (${f.mediaType}): ${f.url}`,
-    )
-    .join('\n')}`;
+  return text || message.content || '';
 }
 
 /**
@@ -147,8 +134,15 @@ export async function POST(request: Request) {
 
 /** What the researcher sees when a model call is stopped or fails. */
 function runErrorMessage(error: unknown): string {
-  console.error('Agent run failed', error);
-  if (error instanceof PrivacyLeakError) return error.message;
+  if (
+    error instanceof PrivacyLeakError ||
+    error instanceof UninspectedMediaError
+  )
+    return error.message;
+  console.error(
+    'Agent run failed',
+    error instanceof Error ? error.name : 'Unknown error',
+  );
   return 'The agent hit an error. Try again, or rephrase the request.';
 }
 
@@ -173,6 +167,12 @@ async function handleChat(request: Request, vault: PrivacyVault) {
   if (!session?.user?.id) {
     return new ChatSDKError('unauthorized:chat').toResponse();
   }
+  if (message.parts?.some((part) => part.type === 'file')) {
+    return new ChatSDKError(
+      'bad_request:api',
+      new UninspectedMediaError().message,
+    ).toResponse();
+  }
   const userId = session.user.id;
 
   const chatId = id === 'new' ? crypto.randomUUID() : id;
@@ -191,19 +191,6 @@ async function handleChat(request: Request, vault: PrivacyVault) {
     // Failing open keeps chat available if the count query hiccups; the cap is abuse protection, not a correctness gate.
     console.error('Message count check failed', error);
   }
-
-  // Create the chat while the agent starts, so the title is not on the critical path.
-  const chatReady = existing
-    ? Promise.resolve()
-    : generateTitleFromUserMessage({ message }).then((title) =>
-        saveChat({
-          id: chatId,
-          title,
-          userId,
-          visibility: selectedVisibilityType as VisibilityType,
-          projectId: projectId || null,
-        }),
-      );
 
   const savedMessages = existing
     ? convertToUIMessages(await getMessagesByChatId({ id: chatId }))
@@ -302,12 +289,6 @@ async function handleChat(request: Request, vault: PrivacyVault) {
     ...(message.parts ?? [])
       .filter((part) => part.type === 'text')
       .map((part) => (part as { text: string }).text),
-    ...(message.parts ?? [])
-      .filter((part) => part.type === 'file')
-      .map(
-        (part) =>
-          `Attachment: ${(part as { filename?: string }).filename ?? 'file'}`,
-      ),
   ]
     .join('\n')
     .trim();
@@ -327,6 +308,23 @@ async function handleChat(request: Request, vault: PrivacyVault) {
               )
             : undefined,
         });
+
+  const fallbackTitle =
+    biosecurity?.decision === 'accept' ? 'Research chat' : 'Reviewed request';
+  const chatReady = existing
+    ? Promise.resolve()
+    : (biosecurity?.decision === 'accept'
+        ? generateTitleFromUserMessage({ message }).catch(() => fallbackTitle)
+        : Promise.resolve(fallbackTitle)
+      ).then((title) =>
+        saveChat({
+          id: chatId,
+          title,
+          userId,
+          visibility: selectedVisibilityType as VisibilityType,
+          projectId: projectId || null,
+        }),
+      );
 
   if (biosecurity && biosecurity.decision !== 'accept') {
     const reply =
@@ -470,7 +468,7 @@ async function handleChat(request: Request, vault: PrivacyVault) {
         },
       });
       // Saved with the message, so a reloaded chat still shows the real values.
-      if (vault.egressCalls > 0 || vault.unscannedFiles > 0) {
+      if (vault.egressCalls > 0) {
         writer.write({ type: 'data-privacy', data: vault.summary() });
       }
     },

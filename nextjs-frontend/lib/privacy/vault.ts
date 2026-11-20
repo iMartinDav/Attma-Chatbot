@@ -50,7 +50,6 @@ export class PrivacyVault {
   /** Name components (a surname said alone later) that point at a full name's token. */
   private readonly nameParts = new Map<string, string>();
   private readonly counters = new Map<string, number>();
-  private readonly unscanned = new Set<string>();
   private readonly egress: string[] = [];
 
   get egressCalls(): number {
@@ -60,15 +59,6 @@ export class PrivacyVault {
   /** The SHA-256 of one masked prompt as it left for a model. */
   recordEgress(sha256: string): void {
     this.egress.push(sha256);
-  }
-
-  /** A file sent to a model as bytes; counted once, however many steps replay it. */
-  noteUnscannedFile(key: string): void {
-    this.unscanned.add(key);
-  }
-
-  get unscannedFiles(): number {
-    return this.unscanned.size;
   }
 
   private tokenFor(type: PhiType, value: string): string {
@@ -209,7 +199,7 @@ export class PrivacyVault {
       method: DETECTION_METHOD,
       entries,
       counts,
-      unscannedFiles: this.unscannedFiles,
+      unscannedFiles: 0,
       egress: {
         calls: this.egress.length,
         // One digest over every call, in order: anyone holding the masked

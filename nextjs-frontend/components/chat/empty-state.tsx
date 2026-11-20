@@ -13,7 +13,6 @@ import {
   DnaIcon,
   type LucideIcon,
   MicroscopeIcon,
-  UploadIcon,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 
@@ -119,7 +118,7 @@ interface Workflow {
   description: string;
   icon: LucideIcon;
   runs: string[];
-  prompt?: string;
+  prompt: string;
 }
 
 const WORKFLOWS: Workflow[] = [
@@ -153,20 +152,12 @@ const WORKFLOWS: Workflow[] = [
     prompt:
       'Annotate the SCN1A variant ENSP00000501589.1:p.Arg1648His: population frequency, ClinVar, AlphaMissense and CADD, which protein domain it falls in and how confident the AlphaFold structure is there, and what the literature says about it.',
   },
-  {
-    title: 'Analyze your data',
-    description: 'VCF, counts matrix, .h5ad, CSV or a PDF report',
-    icon: UploadIcon,
-    runs: ['Python sandbox', 'Muse Spark vision'],
-  },
 ];
 
 export function WorkflowCards({
   onSelect,
-  onUpload,
 }: {
   onSelect: (prompt: string) => void;
-  onUpload: () => void;
 }) {
   return (
     <div className="mt-6 grid w-full max-w-2xl grid-cols-1 gap-2 px-4 sm:grid-cols-2">
@@ -179,9 +170,7 @@ export function WorkflowCards({
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.05 * index + 0.15 }}
-            onClick={() =>
-              workflow.prompt ? onSelect(workflow.prompt) : onUpload()
-            }
+            onClick={() => onSelect(workflow.prompt)}
             className="group flex flex-col gap-2 rounded-2xl border border-border/60 bg-card/40 p-3.5 text-left transition-colors hover:border-primary/40 hover:bg-card"
           >
             <span className="flex items-center gap-2 text-sm font-medium">

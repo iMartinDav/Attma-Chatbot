@@ -1,6 +1,6 @@
 # Privacy guard
 
-Patient identifiers never reach a model. Every model call in Attma (the agent, sub-agents, chat titles, tool-call repair and the biosecurity reviewer) goes through `myProvider`, and `privacyMiddleware` masks the prompt before it leaves: the researcher's messages, earlier answers, tool arguments and tool results.
+The hosted chat agent, sub-agents, titles, tool-call repair and safety reviewer use `myProvider`. Its `privacyMiddleware` masks the identifiers the text rules recognize in messages and tool payloads before sending them to a model.
 
 ```
 researcher ──▶ chat route ──▶ [vault per request] ──▶ privacyMiddleware ──▶ Muse / fallback
@@ -37,6 +37,6 @@ These are development numbers. The rules and the templates were written together
 ## Limits of this tier
 
 - **Names without a cue are missed.** A name written in free text, with no `Patient:` or `Mr.` before it, passes through. The next tier is a local, open-weight NER model that runs next to the rules and never sends text out to detect it.
-- **Images and PDFs reach a model as bytes and are not scanned.** The reply says how many attachments were sent unscanned.
+- **Hosted chat accepts text.** The upload and chat routes reject new file attachments. Historical attachment parts are excluded from model history. The model boundary blocks uninspected file parts, including media returned by tools. Existing files require separate retention and access review.
 - **This is pseudonymization, not anonymization.** Genomic data can identify a person by itself. Variant coordinates and rare variants are research content here and are not masked.
 - **Documents the agent writes keep the tokens.**

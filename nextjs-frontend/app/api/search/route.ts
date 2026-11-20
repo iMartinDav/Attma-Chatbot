@@ -5,6 +5,7 @@ import {
   saveChat,
   saveMessages,
 } from '@/lib/db/queries';
+import { detectPhi } from '@/lib/privacy/detect';
 import { generateTitleFromUserMessage } from '../../(chat)/actions';
 
 // Minimal UIMessage-like type to keep this route self-contained
@@ -60,6 +61,19 @@ async function handleDirectSearchRequest(query: string, options: any = {}) {
       requestBody.web_search_options.search_context_size = options.contextSize;
     }
 
+    if (
+      detectPhi(query).length > 0 ||
+      detectPhi(JSON.stringify(requestBody.web_search_options)).length > 0
+    ) {
+      return Response.json(
+        {
+          success: false,
+          content: 'Remove personal identifiers before using web search.',
+        },
+        { status: 400 },
+      );
+    }
+
     const response = await fetch('https://api.openai.com/v1/chat/completions', {
       method: 'POST',
       headers: {
@@ -70,13 +84,11 @@ async function handleDirectSearchRequest(query: string, options: any = {}) {
     });
 
     if (!response.ok) {
-      const errorText = await response.text();
-      console.error('Search API error:', errorText);
+      console.error('Search API status:', response.status);
       return Response.json(
         {
           success: false,
           content: 'Search service unavailable',
-          error: errorText,
         },
         { status: response.status },
       );
@@ -92,12 +104,14 @@ async function handleDirectSearchRequest(query: string, options: any = {}) {
 
     return Response.json({ success: true, content, annotations });
   } catch (error) {
-    console.error('Search error:', error);
+    console.error(
+      'Search error:',
+      error instanceof Error ? error.name : 'Unknown error',
+    );
     return Response.json(
       {
         success: false,
         content: 'An error occurred while searching',
-        error: error instanceof Error ? error.message : String(error),
       },
       { status: 500 },
     );
