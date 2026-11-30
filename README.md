@@ -4,9 +4,9 @@
 
 [![Live](https://img.shields.io/badge/live-chat.attma.bio-14b8a6)](https://chat.attma.bio) [![Demo video](https://img.shields.io/badge/demo-3%20min%20video-red)](https://www.youtube.com/watch?v=-DJSaB0Z2-Q) [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE) [![Meta Muse](https://img.shields.io/badge/models-Meta%20Muse-0866ff)](#meta-models)
 
-Live: **[chat.attma.bio](https://chat.attma.bio)** · Demo: **[3-minute video](https://www.youtube.com/watch?v=-DJSaB0Z2-Q)** · Built for the Meta Global AI Developer Hackathon (2026) on Meta's Muse models.
+Live: **[chat.attma.bio](https://chat.attma.bio)** · Demo: **[3-minute video](https://www.youtube.com/watch?v=-DJSaB0Z2-Q)** · Runs on Meta's Muse models.
 
-**What was built when.** Before the hackathon this repository was a general chat app, started from the Vinta Next.js/FastAPI template (378 commits, September 2024 to January 2026). Everything that makes it a research agent was built in the hackathon window, October 26 to November 4, 2026: the agent and its tools, the rare-disease engine and its benchmark, the trust gate, the biosecurity reviewer, the Python sandbox and dictation. The [privacy guard](nextjs-frontend/lib/privacy/README.md) was added on November 5, after the deadline.
+The repository started from the Vinta Next.js/FastAPI template. The research agent, its tools, the rare-disease engine and its benchmark, the trust gate, the biosecurity reviewer, the Python sandbox, dictation and the [privacy guard](nextjs-frontend/lib/privacy/README.md) were built on top of it.
 
 A researcher asks a question in plain language, by text or dictation, optionally with data attached (VCF, counts table, `.h5ad`, PDF). One agent plans the work, runs each step with real tools (Human Phenotype Ontology, Ensembl VEP, UniProt and AlphaFold, PubMed, g:Profiler, STRING, a Python sandbox, AlphaGenome), shows every step and its source, and answers with a citation for each claim. Reports on variants and rare-disease cases go through a **trust gate**: numbers are checked against the tool output they cite, claims are checked by a second model, and a person approves the result.
 
@@ -135,12 +135,8 @@ nextjs-frontend/
   scripts/analysis-eval/       live harness for the trust gate
 docs/
   HANDOFF.md                   decisions and history
-  muse/                        the briefs Muse Code built the trust gate from, with the review log
+  muse/                        design briefs for the trust gate and review log
 ```
-
-## How it was built
-
-Much of the trust gate, the biosecurity reviewer and the review fixes were written by Meta's Muse Code from the briefs in [docs/muse/](docs/muse/), each one reviewed before the next. The folder is kept as the build record.
 
 ## Security
 

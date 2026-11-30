@@ -8,9 +8,9 @@ Attma (attma.bio) is a Next.js app where one AI agent on Meta's Muse models turn
 
 Production is https://chat.attma.bio (Vercel project `attma-chatbot`, team `martin-davila-s-projects`). `attma.bio` belongs to the main Attma product, a separate repository and Vercel project (`attma`). Read `docs/HANDOFF.md` for the full history: what was built, why each decision was made, the benchmark, and open work. `docs/muse/` holds the briefs Muse Code built the trust gate from.
 
-## Hackathon context
+## Positioning
 
-Built for the Meta Global AI Developer Hackathon (build window ends Nov 4, 2026, 9 PM ET). Judging: Impact 30%, use of Meta AI tooling 25%, demo 25%, technical depth 20%. Meta's skip list includes "AI-generated medical advice", "basic RAG", "simple image analyzers" and "dashboards as the main feature", so Attma is framed as reproducible research workflows, never as diagnosis. Keep it that way in copy and prompts.
+Attma is framed as reproducible research workflows, never as diagnosis. Keep it that way in copy and prompts.
 
 ## Commands
 
