@@ -25,7 +25,7 @@ export interface PrivacySummary {
   counts: Record<string, number>;
   /** Attachments sent to a model as files, which this tier cannot scan. */
   unscannedFiles: number;
-  /** Privacy receipt: model calls in this run and a digest of what they sent. */
+  /** Checked prompts and a digest of selected content before model dispatch. */
   egress?: { calls: number; sha256: string | null };
 }
 

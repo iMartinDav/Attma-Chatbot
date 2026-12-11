@@ -1,5 +1,21 @@
 # Privacy guard
 
+## Private note in chat
+
+Open **Private note** under the chat composer to look up public Human Phenotype Ontology terms from a note. The public [demo](/privacy-demo) uses the same component and previews the outgoing message without calling chat.
+
+The browser downloads the public ontology vocabulary from `/api/public-phenotypes`. It matches exact public IDs and labels locally and starts with every suggestion unchecked. The preview and chat message are built from a fixed instruction and only the selected HPO IDs. The note, its raw phrases, and unselected suggestions remain in the component's memory. Closing the dialog clears them. There is no model, upload, dictation, persistent draft, or server search in this mode.
+
+If the regular composer recognizes a record or sample identifier, a cued name, a date of birth, or a national or insurance ID, it moves the draft into **Private note** without sending it. This catches common mistakes. For any patient note, open **Private note** before entering it.
+
+Review possible matches before sending. The matcher cannot distinguish observed findings from negated or uncertain ones. Use the regular composer for public research text. Phenotype combinations can carry sensitive information even when the codes are public. Share terms only when permitted.
+
+### Static demo build
+
+From `nextjs-frontend`, run `bun scripts/privacy-demo/build.ts <output-directory>`. The static build uses the same Private Note component and bundled public vocabulary as chat. It does not need an account, database, or model credentials. For an Amplify Gen 3 ZIP deployment, build into `public` in an empty staging directory, copy `scripts/privacy-demo/amplify.jsonc` alongside it, and zip those two entries.
+
+## Server-side model masking
+
 The hosted chat agent, sub-agents, titles, tool-call repair and safety reviewer use `myProvider`. Its `privacyMiddleware` masks the identifiers the text rules recognize in messages and tool payloads before sending them to a model.
 
 ```

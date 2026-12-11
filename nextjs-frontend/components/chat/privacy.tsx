@@ -76,10 +76,10 @@ export function PrivacyBadge({ summary }: { summary: PrivacySummary }) {
       {summary.egress && summary.egress.calls > 0 && (
         <span
           className="font-mono"
-          title={`Privacy receipt: SHA-256 over the ${summary.egress.calls} masked prompts this run sent to models. It proves what was sent without containing it.`}
+          title="SHA-256 digest of selected prompt content checked before model dispatch."
         >
-          · {summary.egress.calls} model call
-          {summary.egress.calls > 1 ? 's' : ''} · receipt{' '}
+          · {summary.egress.calls} prompt check
+          {summary.egress.calls > 1 ? 's' : ''} · digest{' '}
           {summary.egress.sha256?.slice(0, 10)}
         </span>
       )}

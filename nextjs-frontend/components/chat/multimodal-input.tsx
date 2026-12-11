@@ -9,6 +9,7 @@ import {
   useCallback,
   useEffect,
   useRef,
+  useState,
   type Dispatch,
   type SetStateAction,
 } from 'react';
@@ -17,8 +18,17 @@ import { useLocalStorage, useWindowSize } from 'usehooks-ts';
 
 import { useDictation } from '@/hooks/use-dictation';
 import { useKeyboardVisibility } from '@/hooks/use-keyboard-visibility';
+import { LANDING_CHAT_DRAFT_KEY, requiresPrivateNote } from '@/lib/privacy/private-note';
 import { getChatUrl } from '@/lib/utils';
 import { GhostIcon } from '../icons';
+import { Button } from '../ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+  DialogTrigger,
+} from '../ui/dialog';
 import { Textarea } from '../ui/textarea';
 import { AgentStatus } from './agent-status';
 import { describeStep, type StepPart } from './step-labels';
@@ -29,6 +39,7 @@ import {
 } from './input-action-buttons';
 import type { SearchMessage } from './message-search';
 import { ModelSelector } from './model-selector';
+import { PrivateNote } from './private-note';
 import { SourcesSelector } from './sources-selector';
 import {
   DictationBar,
@@ -76,6 +87,9 @@ function PureMultimodalInput({
   const { width } = useWindowSize();
   const searchParams = useSearchParams();
   const projectId = searchParams.get('project');
+  const isLandingDraft = chatId === 'new' && !searchParams.has('query');
+  const [privateNoteOpen, setPrivateNoteOpen] = useState(false);
+  const [privateNoteDraft, setPrivateNoteDraft] = useState('');
 
   const [localStorageInput, setLocalStorageInput] = useLocalStorage(
     'input',
@@ -129,10 +143,19 @@ function PureMultimodalInput({
   useEffect(() => {
     if (draftRestored.current || !textareaRef.current) return;
     draftRestored.current = true;
-    const finalValue = textareaRef.current.value || localStorageInput || '';
+    let landingDraft: string | null = null;
+    if (isLandingDraft) {
+      try {
+        landingDraft = sessionStorage.getItem(LANDING_CHAT_DRAFT_KEY);
+        sessionStorage.removeItem(LANDING_CHAT_DRAFT_KEY);
+      } catch {
+        // Continue with the regular composer when session storage is disabled.
+      }
+    }
+    const finalValue = textareaRef.current.value || landingDraft || localStorageInput || '';
     setInput(finalValue);
     adjustHeight();
-  }, [adjustHeight, localStorageInput, setInput]);
+  }, [adjustHeight, isLandingDraft, localStorageInput, setInput]);
 
   useEffect(() => {
     if (isKeyboardVisible && textareaRef.current) {
@@ -143,7 +166,9 @@ function PureMultimodalInput({
   // Persist input to localStorage
   // Saved once typing pauses, so each keystroke does not also write storage.
   useEffect(() => {
-    const timer = setTimeout(() => setLocalStorageInput(input), 300);
+    const timer = setTimeout(() => {
+      setLocalStorageInput(requiresPrivateNote(input) ? '' : input);
+    }, 300);
     return () => clearTimeout(timer);
   }, [input, setLocalStorageInput]);
 
@@ -157,7 +182,16 @@ function PureMultimodalInput({
   );
 
   // Form submission
-  const submitForm = useCallback(() => {
+  const submitForm = useCallback((preparedPrompt?: string) => {
+    if (preparedPrompt === undefined && requiresPrivateNote(input)) {
+      setPrivateNoteDraft(input);
+      setPrivateNoteOpen(true);
+      setLocalStorageInput('');
+      setInput('');
+      resetHeight();
+      return;
+    }
+
     let targetChatId = chatId;
 
     if (chatId === 'new') {
@@ -170,12 +204,14 @@ function PureMultimodalInput({
 
     sendMessage({
       role: 'user',
-      parts: [{ type: 'text' as const, text: input }],
+      parts: [{ type: 'text' as const, text: preparedPrompt ?? input }],
     });
 
-    setLocalStorageInput('');
-    resetHeight();
-    setInput('');
+    if (preparedPrompt === undefined) {
+      setLocalStorageInput('');
+      resetHeight();
+      setInput('');
+    }
 
     if (width && width > 768) {
       textareaRef.current?.focus();
@@ -183,12 +219,21 @@ function PureMultimodalInput({
   }, [
     chatId,
     input,
+    onChatIdChange,
+    projectId,
     resetHeight,
     setInput,
     setLocalStorageInput,
     width,
     sendMessage,
   ]);
+
+  function sendPrivateNotePrompt(prompt: string) {
+    if (status !== 'ready' || dictating) return;
+    setPrivateNoteOpen(false);
+    setPrivateNoteDraft('');
+    submitForm(prompt);
+  }
 
   // The running tool step, described in the same words as the timeline.
   const lastMessage = messages[messages.length - 1] as
@@ -317,6 +362,31 @@ function PureMultimodalInput({
         </div>
       </div>
 
+      <div className="-mt-2 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+        <span>Use public research text in chat.</span>
+        <Dialog open={privateNoteOpen} onOpenChange={(open) => {
+          setPrivateNoteOpen(open);
+          if (!open) setPrivateNoteDraft('');
+        }}>
+          <DialogTrigger asChild>
+            <Button type="button" size="sm" variant="outline" disabled={isLoading || dictating}>
+              Private note
+            </Button>
+          </DialogTrigger>
+          <DialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] overflow-y-auto rounded-xl sm:max-w-xl">
+            <div className="space-y-1">
+              <DialogTitle>Private note</DialogTitle>
+              <DialogDescription>
+                {privateNoteDraft
+                  ? 'Attma found a possible identifier and moved your draft here without sending it.'
+                  : 'Look up public phenotype terms without sending the original note.'}
+              </DialogDescription>
+            </div>
+            {privateNoteOpen && <PrivateNote initialNote={privateNoteDraft} onSend={sendPrivateNotePrompt} />}
+          </DialogContent>
+        </Dialog>
+      </div>
+
       {/* Private caption under the composer, as in Grok: ghost plus one short line, only while Private is on. */}
       {selectedVisibilityType === 'private' && (
         <p className="-mt-2 flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
@@ -334,6 +404,7 @@ export const MultimodalInput = memo(
     if (prevProps.input !== nextProps.input) return false;
     if (prevProps.status !== nextProps.status) return false;
     if (prevProps.selectedModelId !== nextProps.selectedModelId) return false;
+    if (prevProps.chatId !== nextProps.chatId) return false;
     // Private can be switched mid-chat, and the composer's colour and caption follow it.
     if (prevProps.selectedVisibilityType !== nextProps.selectedVisibilityType)
       return false;

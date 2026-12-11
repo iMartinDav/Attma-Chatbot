@@ -13,6 +13,7 @@ const publicRoutes = [
   '/favicon.ico',
   '/sw.js',
   '/manifest.json',
+  '/privacy-demo',
 ];
 
 // Auth routes that should not be localized

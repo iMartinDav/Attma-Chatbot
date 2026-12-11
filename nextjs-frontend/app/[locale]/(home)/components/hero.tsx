@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   ArrowUp,
@@ -19,10 +20,12 @@ import {
   ListOrdered,
   type LucideIcon,
   Network,
-  Paperclip,
+  ShieldCheck,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { HelixMark } from '@/components/helix-mark';
 import type { Locale } from '@/lib/internationalization/config';
+import { LANDING_CHAT_DRAFT_KEY } from '@/lib/privacy/private-note';
 
 interface HeroProps {
   dictionary: {
@@ -32,7 +35,6 @@ interface HeroProps {
     ctaExplore?: string;
     promptPlaceholder?: string;
     composer?: {
-      attach?: string;
       send?: string;
     };
     suggestionBubbles?: {
@@ -64,17 +66,9 @@ const SUGGESTION_ICONS: Record<string, LucideIcon> = {
   interpretCrispr: BookOpen,
 };
 
-// The chat reads ?query= and sends it as the first message. Text is cut
-// before encoding so a %XX escape is never split.
 const MAX_QUERY_LENGTH = 2000;
 const PROMPT_ROTATION_MS = 4200;
 const MAX_TEXTAREA_PX = 208;
-const ACCEPTED_FORMATS = 'VCF · h5ad · CSV · PDF';
-
-function chatUrl(text: string) {
-  const trimmed = text.trim().slice(0, MAX_QUERY_LENGTH);
-  return trimmed ? `/chat?query=${encodeURIComponent(trimmed)}` : '/chat';
-}
 
 export const Hero = ({ dictionary }: HeroProps) => {
   const router = useRouter();
@@ -113,8 +107,14 @@ export const Hero = ({ dictionary }: HeroProps) => {
 
   const go = (text: string, source: string) => {
     if (pending) return;
+    try {
+      sessionStorage.setItem(LANDING_CHAT_DRAFT_KEY, text.trim().slice(0, MAX_QUERY_LENGTH));
+    } catch {
+      toast.error('The browser could not move your draft into chat.');
+      return;
+    }
     setPending(source);
-    router.push(chatUrl(text));
+    router.push('/chat');
   };
 
   const handleSubmit = (e: FormEvent) => {
@@ -198,17 +198,13 @@ export const Hero = ({ dictionary }: HeroProps) => {
               </div>
 
               <div className="flex items-center justify-between gap-3 px-3 pb-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => go(query, 'attach')}
+                <Link
+                  href="/privacy-demo"
                   className="inline-flex h-9 items-center gap-2 rounded-full border border-border px-3 text-sm font-medium text-muted-foreground transition-[color,background-color,transform] duration-150 ease-out hover:bg-muted hover:text-foreground active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
                 >
-                  <Paperclip className="size-4" aria-hidden="true" />
-                  {dictionary.composer?.attach || 'Attach data'}
-                  <span className="hidden font-mono text-xs tracking-tight text-muted-foreground md:inline">
-                    {ACCEPTED_FORMATS}
-                  </span>
-                </button>
+                  <ShieldCheck className="size-4" aria-hidden="true" />
+                  Private note demo
+                </Link>
 
                 <div className="flex items-center gap-2.5">
                   <kbd

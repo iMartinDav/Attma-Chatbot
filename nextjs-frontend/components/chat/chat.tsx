@@ -228,7 +228,7 @@ export function Chat({
                       sendMessage={sendMessage as any}
                       selectedVisibilityType={visibilityType}
                       isFullSize={true}
-                      placeholder="Ask, attach data, or describe an analysis…"
+                      placeholder="Ask a public research question…"
                       selectedModelId={initialChatModel}
                     />
                   )}

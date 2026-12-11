@@ -1,0 +1,8 @@
+{
+  "name": "attma-private-note",
+  "deploy": {
+    "install": "true",
+    "build": "true",
+    "output_directory": "public"
+  }
+}
