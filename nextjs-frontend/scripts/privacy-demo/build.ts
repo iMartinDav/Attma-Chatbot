@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { copyFile, mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
 import tailwind from '@tailwindcss/postcss';
@@ -12,6 +13,7 @@ if (!target) throw new Error('Provide an output directory.');
 
 const output = resolve(target);
 await mkdir(resolve(output, 'fonts'), { recursive: true });
+const bundle = resolve(output, 'client.js');
 
 execFileSync(
   process.execPath,
@@ -19,7 +21,7 @@ execFileSync(
     'build',
     'scripts/privacy-demo/client.tsx',
     '--outfile',
-    resolve(output, 'client.js'),
+    bundle,
     '--target=browser',
     '--production',
     '--env=disable',
@@ -28,6 +30,10 @@ execFileSync(
   ],
   { stdio: 'inherit' },
 );
+
+const digest = createHash('sha256').update(await readFile(bundle)).digest('hex');
+const script = `client-${digest.slice(0, 16)}.js`;
+await rename(bundle, resolve(output, script));
 
 const css = await postcss([tailwind({ optimize: true })]).process(
   await readFile('app/globals.css', 'utf8'),
@@ -57,7 +63,7 @@ await Promise.all([
     <div id="root" class="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-6"></div>
     <noscript>Enable JavaScript to run the private note demo on this device.</noscript>
   </main>
-  <script type="module" src="./client.js"></script>
+  <script type="module" src="./${script}"></script>
 </body>
 </html>
 `,
