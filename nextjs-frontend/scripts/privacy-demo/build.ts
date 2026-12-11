@@ -21,7 +21,7 @@ execFileSync(
     '--outfile',
     resolve(output, 'client.js'),
     '--target=browser',
-    '--minify',
+    '--production',
     '--env=disable',
     '--define',
     'process.env.NODE_ENV="production"',
